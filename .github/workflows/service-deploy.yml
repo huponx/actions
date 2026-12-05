@@ -83,7 +83,7 @@ jobs:
           token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN }}
           repo: ${{ matrix.repo }}
           base-branch: ${{ matrix.base-branch }}
-          file: ${{ matrix.file }}
+          file: ${{ toJSON(matrix.files) }}
           set: ${{ toJSON(matrix.set) }}
           version: ${{ inputs.version }}
           app: ${{ matrix.app }}

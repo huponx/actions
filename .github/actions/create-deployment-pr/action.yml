@@ -1,7 +1,7 @@
 name: create-deployment-pr
 description: >-
   Open or update a pull request in a deployment repository that sets a release version in one file with yq
-  (default: .spec.source.targetRevision of an ArgoCD Application). Branch deploy/<app>/<env>/<version>,
+  (default: .spec.source.targetRevision of an ArgoCD Application), in one file or in several (list or glob). Branch deploy/<app>/<env>/<version>,
   idempotent, closes the older open PRs of the same app and env, optional labels (for example automerge),
   reviewers, auto-merge and Slack message.
 inputs:
@@ -12,7 +12,9 @@ inputs:
     description: Deployment repository, owner/name.
     required: true
   file:
-    description: File to edit, relative to the repository root, for example applications/dev/courier.yaml.
+    description: >-
+      File to edit, relative to the repository root, for example applications/dev/courier.yaml; or a JSON array of files.
+      Every entry may be a glob (applications/dev/db-migration-*.yaml) and must match a file. All files change in one PR.
     required: true
   version:
     description: Release version written into the file.

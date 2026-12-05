@@ -28,6 +28,10 @@ on:
         description: Folder of the Flyway migrations (apps with language sql).
         type: string
         default: migrations/sql
+      migrations-per-folder:
+        description: Every subfolder of migrations-path is a Flyway location of its own (one database each) and is linted alone.
+        type: boolean
+        default: false
       deploy-app-id:
         description: Id of a GitHub App for the deployment repositories (empty = BOT_TOKEN).
         type: string
@@ -99,6 +103,7 @@ jobs:
       - uses: huponx/actions/.github/actions/flyway-lint@v1
         with:
           path: ${{ inputs.migrations-path }}
+          per-folder: ${{ inputs.migrations-per-folder }}
 
   version:
     runs-on: ubuntu-latest

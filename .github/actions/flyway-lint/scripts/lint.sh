@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Check the file names of a Flyway migration folder. The content of the SQL is NOT analysed.
 #
-#   scripts/lint.sh [folder]        (default: migrations/sql)
+#   scripts/lint.sh [--per-folder] [folder]        (default: migrations/sql)
+#
+# --per-folder: every direct subfolder of <folder> is a Flyway location of its own (one database each) and is linted
+# alone, so the same version may exist in several of them (migrations/<service>/V1__baseline.sql).
 #
 # Rules (every violation is reported, then the exit code is 1):
 #   - every file is V<version>__<description>.sql (versioned) or R__<description>.sql (repeatable)
@@ -10,8 +13,22 @@
 # Subfolders are scanned too (Flyway reads them recursively).
 set -euo pipefail
 
+per_folder=0
+if [ "${1:-}" = "--per-folder" ]; then per_folder=1; shift; fi
 dir="${1:-migrations/sql}"
 [ -d "${dir}" ] || { echo "::error::migration folder not found: ${dir}" >&2; exit 1; }
+
+if [ "${per_folder}" = 1 ]; then
+  status=0
+  found=0
+  for sub in "${dir}"/*/; do
+    [ -d "${sub}" ] || continue
+    found=1
+    bash "${BASH_SOURCE[0]}" "${sub%/}" || status=1
+  done
+  [ "${found}" = 1 ] || { echo "::error::no subfolder in ${dir}" >&2; exit 1; }
+  exit "${status}"
+fi
 
 errors=0
 fail() { echo "::error file=$1::$2" >&2; errors=$((errors + 1)); }

@@ -39,3 +39,16 @@ mkdir -p "${tmp}/none"
 expect_fail none 'no migration found'
 expect_fail missing 'migration folder not found'
 echo "ok invalid"
+
+# --per-folder: the same version in several subfolders is fine, a duplicate inside one is not
+mk multi/a V1__baseline.sql V2__x.sql
+mk multi/b V1__baseline.sql
+bash "${lint}" --per-folder "${tmp}/multi" >/dev/null || fail "per-folder rejected valid folders"
+bash "${lint}" "${tmp}/multi" >/dev/null 2>&1 && fail "recursive mode accepted the same version twice"
+mk multibad/a V1__baseline.sql
+mk multibad/b V1__a.sql V1__b.sql
+if bash "${lint}" --per-folder "${tmp}/multibad" >/dev/null 2>"${tmp}/err"; then fail "per-folder accepted a duplicate"; fi
+grep -q 'version 1 is used by more than one' "${tmp}/err" || fail "per-folder message: $(cat "${tmp}/err")"
+mkdir -p "${tmp}/nosub"
+if bash "${lint}" --per-folder "${tmp}/nosub" >/dev/null 2>"${tmp}/err"; then fail "per-folder accepted no subfolder"; fi
+echo "ok per-folder"

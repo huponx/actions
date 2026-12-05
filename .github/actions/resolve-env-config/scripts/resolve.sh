@@ -6,10 +6,11 @@
 # effective(env) = global.deploy * global.environments.<env> * app.create-deployment-pr.environments.<env>
 # (jq deep merge: maps merge, scalars and arrays of the more specific level replace the broader one).
 # An env is a target when its `workflows` list contains <flow> and `enabled` is not false.
-# `file` and every `set` entry get {app}, {env}, {version} and {actor} substituted (ACTOR env, default empty).
+# `file` is one path or a list of paths (globs allowed, expanded in the deployment repository); every entry, like every
+# `set` entry, gets {app}, {env}, {version} and {actor} substituted (ACTOR env, default empty).
 #
 # Prints a compact JSON array of targets:
-#   [{app, env, repo, repo-owner, repo-name, base-branch, file, set[], reviewers[], labels[], automerge, slack-channel}]
+#   [{app, env, repo, repo-owner, repo-name, base-branch, files[], file (the first one), set[], reviewers[], labels[], automerge, slack-channel}]
 # Needs yq (mikefarah v4) and jq.
 set -euo pipefail
 
@@ -33,10 +34,11 @@ yq -o=json '.' "${file}" | jq -c --arg flow "${flow}" --arg version "${version}"
       | {app: $a.name, env: $e.key} as $id
       | $cfg
       | del(.enabled)
-      | .file = ((.file // "") | subst($id.app; $id.env))
+      | .files = ([(.file // empty) | if type == "array" then .[] else . end | select(. != "") | subst($id.app; $id.env)])
+      | .file = (.files[0] // "")
       | .set = (.set | map(subst($id.app; $id.env)))
       | .reviewers = (.reviewers | map(subst($id.app; $id.env)))
       | . + {"repo-owner": (.repo | split("/")[0]), "repo-name": (.repo | split("/")[1])}
       | $id + .
     ]
-  | map(select(.repo != null and .file != ""))'
+  | map(select(.repo != null and (.files | length) > 0))'
