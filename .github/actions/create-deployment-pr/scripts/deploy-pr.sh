@@ -6,7 +6,8 @@
 # Environment (all strings; lists are JSON arrays):
 #   REPO         owner/name of the deployment repository          (required)
 #   BASE_BRANCH  branch to branch from and merge into             (default main)
-#   FILE         file to edit, relative to the repository root    (required)
+#   FILE         file to edit, relative to the repository root; or a JSON array of files; each entry may be a glob
+#                (applications/dev/db-migration-*.yaml). All files go in one PR and get the same SET  (required)
 #   SET          yq paths that receive VERSION                    (default [".spec.source.targetRevision"])
 #   VERSION APP ENV_NAME                                          (required)
 #   REVIEWERS LABELS  JSON arrays, optional
@@ -44,14 +45,28 @@ git config user.name "${GIT_AUTHOR_NAME:-deployment-bot}"
 git config user.email "${GIT_AUTHOR_EMAIL:-deployment-bot@users.noreply.github.com}"
 git checkout -q -B "${branch}"
 
-[ -f "${file}" ] || { echo "::error::${file} does not exist in ${repo}@${base}" >&2; exit 1; }
-while IFS= read -r p; do
-  [ -n "${p}" ] || continue
-  V="${version}" yq -i "${p} = strenv(V)" "${file}"
-done < <(jq -r '.[]' <<<"${set_paths}")
+# one file or a JSON array of files; every entry is a path or a glob and must match at least one file
+if [[ "${file}" == \[* ]]; then patterns=$(jq -r '.[]' <<<"${file}"); else patterns="${file}"; fi
+files=()
+shopt -s nullglob
+while IFS= read -r pat; do
+  [ -n "${pat}" ] || continue
+  matches=(${pat})
+  [ "${#matches[@]}" -gt 0 ] || { echo "::error::${pat} matches no file in ${repo}@${base}" >&2; exit 1; }
+  for m in "${matches[@]}"; do [ -f "${m}" ] && files+=("${m}"); done
+done <<<"${patterns}"
+shopt -u nullglob
+[ "${#files[@]}" -gt 0 ] || { echo "::error::no file to edit in ${repo}@${base}" >&2; exit 1; }
+for f in "${files[@]}"; do
+  while IFS= read -r p; do
+    [ -n "${p}" ] || continue
+    V="${version}" yq -i "${p} = strenv(V)" "${f}"
+  done < <(jq -r '.[]' <<<"${set_paths}")
+done
+file_list=$(IFS=,; echo "${files[*]}")
 
 if git diff --quiet; then
-  echo "::notice::${file} on ${base} already has ${version}: nothing to deploy" >&2
+  echo "::notice::${file_list} on ${base} already has ${version}: nothing to deploy" >&2
   echo "changed=false"; echo "branch=${branch}"; echo "pr-url="
   exit 0
 fi
@@ -59,7 +74,7 @@ fi
 git commit -q -am "chore(${app}): bump chart to ${version} (${env_name})"
 git push --quiet --force origin "${branch}" 2>&1 | sed "s#${token}#***#g" >&2
 
-body="Deploys \`${app}\` **${version}** to \`${env_name}\` (\`${file}\`: $(jq -r 'join(", ")' <<<"${set_paths}"))."
+body="Deploys \`${app}\` **${version}** to \`${env_name}\` (\`${file_list}\`: $(jq -r 'join(", ")' <<<"${set_paths}"))."
 [ -z "${SOURCE_REPO:-}" ] || body="${body}"$'\n\n'"Source: https://github.com/${SOURCE_REPO}"
 [ -z "${RUN_URL:-}" ] || body="${body}"$'\n'"Run: ${RUN_URL}"
 

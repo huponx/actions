@@ -120,3 +120,22 @@ o=$(run "${v2}")
 [ "$(get changed "${o}")" = "false" ] || fail "already deployed version must be a no-op: ${o}"
 if run "${v2}" FILE=applications/dev/missing.yaml >/dev/null; then fail "missing file accepted"; fi
 echo "ok no-op"
+
+# several files in one PR: a glob and a JSON list
+git -C "${seed}" fetch -q origin main && git -C "${seed}" reset -q --hard origin/main
+for svc in identity finance; do
+  sed "s/name: courier/name: db-migration-${svc}/; s/targetRevision: .*/targetRevision: \"1.0.0\"/" "${seed}/applications/dev/courier.yaml" > "${seed}/applications/dev/db-migration-${svc}.yaml"
+done
+git -C "${seed}" add -A && git -C "${seed}" -c user.name=t -c user.email=t@t commit -q -m multi && git -C "${seed}" push -q origin HEAD:main
+rev() { git -C "${bare}" show "$1:applications/dev/$2.yaml" | yq '.spec.source.targetRevision'; }
+v3="2.0.0"
+o=$(run "${v3}" APP=db-migration FILE='applications/dev/db-migration-*.yaml')
+[ "$(get changed "${o}")" = "true" ] || fail "glob: ${o}"
+for svc in identity finance; do [ "$(rev "deploy/db-migration/dev/${v3}" "db-migration-${svc}")" = "${v3}" ] || fail "glob did not bump ${svc}"; done
+[ "$(rev "deploy/db-migration/dev/${v3}" courier)" != "${v3}" ] || fail "glob bumped a file it does not match"
+v4="3.0.0"
+o=$(run "${v4}" APP=db-migration FILE='["applications/dev/db-migration-identity.yaml","applications/dev/courier.yaml"]')
+[ "$(rev "deploy/db-migration/dev/${v4}" db-migration-identity)" = "${v4}" ] && [ "$(rev "deploy/db-migration/dev/${v4}" courier)" = "${v4}" ] || fail "list did not bump both"
+[ "$(rev "deploy/db-migration/dev/${v4}" db-migration-finance)" != "${v4}" ] || fail "list bumped a file not listed"
+if run "5.0.0" APP=db-migration FILE='applications/dev/nothing-*.yaml' >/dev/null; then fail "glob without a match accepted"; fi
+echo "ok several files"

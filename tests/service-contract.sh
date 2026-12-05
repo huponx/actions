@@ -97,6 +97,7 @@ ver="v2026.08.1-release-e1f4018"
 main=$(ACTOR=hung bash "${resolve}" "${tmp}/ci.yaml" main "${ver}")
 [ "$(jq length <<<"${main}")" = 2 ] || fail "main targets: ${main}"
 [ "$(jq -r '.[0].file' <<<"${main}")" = "applications/dev/courier.yaml" ] || fail "file substitution"
+[ "$(jq -c '.[0].files' <<<"${main}")" = '["applications/dev/courier.yaml"]' ] || fail "files of a single file"
 [ "$(jq -r '.[0].automerge' <<<"${main}")" = "true" ] || fail "env overrides shared automerge"
 [ "$(jq -c '.[0].labels' <<<"${main}")" = '["automerge"]' ] || fail "array replaced, not merged: $(jq -c '.[0].labels' <<<"${main}")"
 [ "$(jq -c '.[1].labels' <<<"${main}")" = '["worker-only"]' ] || fail "app override"
@@ -115,3 +116,10 @@ prod=$(bash "${resolve}" "${tmp}/ci.yaml" production "${ver}")
 none=$(bash "${resolve}" "${tmp}/ci.yaml" nothing "${ver}")
 [ "${none}" = "[]" ] || fail "unknown flow"
 echo "ok resolve"
+
+# file as a list (or a glob): every entry gets the substitutions, `file` stays the first one
+sed 's#file: "applications/{env}/{app}.yaml"#file: ["applications/{env}/{app}.yaml", "applications/{env}/{app}-*.yaml"]#' "${tmp}/ci.yaml" > "${tmp}/ci-multi.yaml"
+multi=$(bash "${resolve}" "${tmp}/ci-multi.yaml" main "${ver}")
+[ "$(jq -c '.[0].files' <<<"${multi}")" = '["applications/dev/courier.yaml","applications/dev/courier-*.yaml"]' ] || fail "files list: ${multi}"
+[ "$(jq -r '.[0].file' <<<"${multi}")" = "applications/dev/courier.yaml" ] || fail "first file"
+echo "ok several files"

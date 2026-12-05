@@ -14,7 +14,7 @@ Shared composite GitHub Actions. Reference them from any repo of the owner:
 | Action | Purpose |
 |---|---|
 | [`lang-setup`](.github/actions/lang-setup/action.yml) | install the toolchain and caches for `go`, `java`, `scala` or `rust` |
-| [`flyway-lint`](.github/actions/flyway-lint/action.yml) | check the file names of a Flyway folder (`V<version>__<description>.sql`, `R__<description>.sql`, unique versions, no empty file); the SQL itself is not analysed |
+| [`flyway-lint`](.github/actions/flyway-lint/action.yml) | check the file names of a Flyway folder (`V<version>__<description>.sql`, `R__<description>.sql`, unique versions, no empty file; `per-folder: true` lints every subfolder alone, for one database per folder); the SQL itself is not analysed |
 | [`lang-compile`](.github/actions/lang-compile/action.yml) | compile a project (go, java, scala, rust): `go build`, `mvn compile`, `sbt compile`, `cargo check` |
 | [`trivy-scan`](.github/actions/trivy-scan/action.yml) | scan a container image for CVEs with Trivy and write a normalised JSON list (id, package, installed/fixed version, severity); optional fail on severity |
 | [`pr-comment`](.github/actions/pr-comment/action.yml) | create or update one sticky PR comment found by a marker; skips forks, warns instead of failing by default (used by the CVE and cluster diff comments) |
@@ -67,7 +67,8 @@ global:
   deploy:                                          # shared default of every environment
     repo: huponx/mm-deploy
     base-branch: main
-    file: "applications/{env}/{app}.yaml"          # {app} {env} {version} {actor}
+    file: "applications/{env}/{app}.yaml"          # {app} {env} {version} {actor}; a list or a glob bumps several files in one PR
+                                                   #   file: ["applications/{env}/{app}-*.yaml"]
     set: [".spec.source.targetRevision"]           # yq paths that receive the version
     reviewers: []
     labels: []

@@ -7,6 +7,12 @@ inputs:
     description: Folder with the migrations, searched recursively.
     required: false
     default: migrations/sql
+  per-folder:
+    description: >-
+      "true": every direct subfolder of path is a Flyway location of its own (one database each) and is checked alone,
+      so the same version may exist in several of them.
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -14,5 +20,9 @@ runs:
       shell: bash
       env:
         MIGRATIONS: ${{ inputs.path }}
+        PER_FOLDER: ${{ inputs.per-folder }}
         SCRIPTS: ${{ github.action_path }}/scripts
-      run: bash "${SCRIPTS}/lint.sh" "${MIGRATIONS}"
+      run: |
+        flag=""
+        [ "${PER_FOLDER}" = "true" ] && flag="--per-folder"
+        bash "${SCRIPTS}/lint.sh" ${flag} "${MIGRATIONS}"
