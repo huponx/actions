@@ -51,7 +51,11 @@ files=()
 shopt -s nullglob
 while IFS= read -r pat; do
   [ -n "${pat}" ] || continue
+  # the glob has to expand here: it is the one unquoted expansion, with word splitting off (a path with a space stays one word)
+  old_ifs=${IFS}; IFS=
+  # shellcheck disable=SC2206
   matches=(${pat})
+  IFS=${old_ifs}
   [ "${#matches[@]}" -gt 0 ] || { echo "::error::${pat} matches no file in ${repo}@${base}" >&2; exit 1; }
   for m in "${matches[@]}"; do [ -f "${m}" ] && files+=("${m}"); done
 done <<<"${patterns}"
