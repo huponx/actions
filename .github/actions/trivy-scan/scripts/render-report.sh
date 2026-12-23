@@ -31,14 +31,15 @@ done
 [ -s "${new_file}" ] || { echo "--new file '${new_file}' is missing or empty" >&2; exit 2; }
 [ -n "${app}" ] && [ -n "${image}" ] && [ -n "${new_tag}" ] || { echo "--app, --image and --new-tag are required" >&2; exit 2; }
 
-hasold=false; old_json='[]'
+hasold=false
 if [ -n "${old_file}" ]; then
   [ -s "${old_file}" ] || { echo "--old file '${old_file}' is missing or empty" >&2; exit 2; }
-  hasold=true; old_json=$(cat "${old_file}")
+  hasold=true
 fi
 
+# The lists are read from their files: as arguments, a long one exceeds what the system accepts ("Argument list too long").
 jq -nr \
-  --argjson old "${old_json}" --argjson new "$(cat "${new_file}")" --argjson hasold "${hasold}" \
+  --slurpfile oldlist "${old_file:-/dev/null}" --slurpfile newlist "${new_file}" --argjson hasold "${hasold}" \
   --argjson max "${max}" --arg app "${app}" --arg image "${image}" --arg oldtag "${old_tag}" --arg newtag "${new_tag}" '
   def k: .id + "|" + .pkg;
   def esc: gsub("\\|"; "\\|");
@@ -55,7 +56,9 @@ jq -nr \
   def row($mark): "| \(.severity) | \(cve) | `\(.pkg | esc)` | `\(.installed | esc)` | \(fix) | \($mark) |";
   def head: "| Severity | CVE | Package | Installed | Fixed in | Status |\n|---|---|---|---|---|---|";
 
-  ($old | map(k)) as $oldkeys
+  ($oldlist[0] // []) as $old
+  | ($newlist[0] // []) as $new
+  | ($old | map(k)) as $oldkeys
   | ($new | map(k)) as $newkeys
   | ($new | map(select((k as $x | $oldkeys | index($x)) | not))) as $added
   | ($old | map(select((k as $x | $newkeys | index($x)) | not))) as $removed

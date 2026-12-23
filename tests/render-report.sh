@@ -50,6 +50,12 @@ bash "${render}" --new "${tmp}/new.json" --app c --image r --new-tag 1 --max-row
 grep -qF '3 more not shown' "${out}" || fail "max rows"
 echo "ok render limits"
 
+# Lists too long to be passed as arguments (an image with thousands of CVEs).
+jq -n '[range(12000) | {id: "CVE-\(.)", pkg: "pkg", installed: "1", fixed: "2", severity: "LOW", title: "", url: ""}]' > "${tmp}/big.json"
+bash "${render}" --old "${tmp}/big.json" --new "${tmp}/big.json" --app c --image r --old-tag 1 --new-tag 2 > "${out}" || fail "long lists"
+grep -qF '11900 more not shown' "${out}" || fail "long lists are cut to max rows"
+echo "ok render long lists"
+
 # Bad usage.
 if bash "${render}" --new "${tmp}/new.json" --app c >/dev/null 2>&1; then fail "missing arguments accepted"; fi
 if bash "${render}" --new "${tmp}/missing.json" --app c --image r --new-tag 1 >/dev/null 2>&1; then fail "missing file accepted"; fi
